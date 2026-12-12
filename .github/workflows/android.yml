@@ -1,9 +1,11 @@
+
 name: Build Highway Camera APK
 
 on:
   workflow_dispatch:
   push:
     paths:
+      - 'HighwayChainageCamera_Source (1).zip'
       - 'HighwayChainageCamera_Source.zip'
       - '.github/workflows/android.yml'
 
@@ -20,14 +22,25 @@ jobs:
           echo "Checking uploaded files"
           ls -lah
           ZIP_FILE=$(find . -maxdepth 2 -type f -iname '*.zip' | head -n 1)
+
           if [ -z "$ZIP_FILE" ]; then
             echo "ERROR: No ZIP file found"
             exit 1
           fi
+
           echo "Extracting $ZIP_FILE"
+          mkdir -p extracted
           unzip -q "$ZIP_FILE" -d extracted
-          test -d extracted/HighwayChainageCamera
-          mv extracted/HighwayChainageCamera ./HighwayChainageCamera
+
+          PROJECT_DIR=$(find extracted -type f -name 'settings.gradle*' -printf '%h\n' | head -n 1)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: Android Gradle project not found in ZIP"
+            find extracted -maxdepth 4 -type f | head -50
+            exit 1
+          fi
+
+          mv "$PROJECT_DIR" ./HighwayChainageCamera
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -42,19 +55,30 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
-              - name: Fix Java and Kotlin versions
+
+      - name: Fix Java and Kotlin versions
         run: |
           FILE=$(find HighwayChainageCamera/app -maxdepth 1 -name 'build.gradle*' | head -n 1)
-          echo "Found: $FILE"
+
+          if [ -z "$FILE" ]; then
+            echo "ERROR: App Gradle file not found"
+            exit 1
+          fi
+
+          echo "Updating $FILE"
+
           if [[ "$FILE" == *.kts ]]; then
             sed -i '/compileOptions {/,/}/d' "$FILE"
-            sed -i '/android {/a\    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }' "$FILE"
+            sed -i '/kotlinOptions {/,/}/d' "$FILE"
+            sed -i '/android {/a\    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n    kotlinOptions {\n        jvmTarget = "17"\n    }' "$FILE"
           else
             sed -i '/compileOptions {/,/}/d' "$FILE"
-            sed -i '/android {/a\    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }' "$FILE"
+            sed -i '/kotlinOptions {/,/}/d' "$FILE"
+            sed -i '/android {/a\    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }\n    kotlinOptions {\n        jvmTarget = "17"\n    }' "$FILE"
           fi
-          sed -i '/kotlinOptions {/,/}/d' "$FILE"
-          sed -i '/android {/a\    kotlinOptions {\n        jvmTarget = "17"\n    }' "$FILE"
+
+          echo "Updated Java and Kotlin targets"
+
       - name: Build APK
         run: gradle -p HighwayChainageCamera assembleDebug
 
@@ -63,4 +87,3 @@ jobs:
         with:
           name: HighwayChainageCamera-APK
           path: HighwayChainageCamera/app/build/outputs/apk/debug/app-debug.apk
-          
