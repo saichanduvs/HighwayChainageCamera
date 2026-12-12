@@ -42,6 +42,19 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
+              - name: Fix Java and Kotlin versions
+        run: |
+          FILE=$(find HighwayChainageCamera/app -maxdepth 1 -name 'build.gradle*' | head -n 1)
+          echo "Found: $FILE"
+          if [[ "$FILE" == *.kts ]]; then
+            sed -i '/compileOptions {/,/}/d' "$FILE"
+            sed -i '/android {/a\    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }' "$FILE"
+          else
+            sed -i '/compileOptions {/,/}/d' "$FILE"
+            sed -i '/android {/a\    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }' "$FILE"
+          fi
+          sed -i '/kotlinOptions {/,/}/d' "$FILE"
+          sed -i '/android {/a\    kotlinOptions {\n        jvmTarget = "17"\n    }' "$FILE"
       - name: Build APK
         run: gradle -p HighwayChainageCamera assembleDebug
 
