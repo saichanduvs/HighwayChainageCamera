@@ -16,9 +16,20 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Extract project
-        run: unzip -q HighwayChainageCamera_Source.zip
-
+      -       - name: Extract project
+        run: |
+          echo "Checking uploaded files"
+          ls -lah
+          ZIP_FILE=$(find . -maxdepth 2 -type f -iname '*.zip' | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: No ZIP file found"
+            exit 1
+          fi
+          echo "Extracting $ZIP_FILE"
+          unzip -q "$ZIP_FILE" -d extracted
+          test -d extracted/HighwayChainageCamera
+          mv extracted/HighwayChainageCamera ./HighwayChainageCamera
+          
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
